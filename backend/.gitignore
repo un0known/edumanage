@@ -1,3 +1,7 @@
 
 # NestJS Observe key pair
 .env
+
+
+# dependencies
+/node_modules
