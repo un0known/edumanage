@@ -1,126 +1,180 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# EduManage API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend service for EduManage, built with NestJS 12 and TypeScript. It currently provides the base HTTP API, health checks, PostgreSQL access through Prisma, and NestJS Observe instrumentation.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Current capabilities
 
-## Description
+- NestJS REST API with the global `/api` prefix
+- Environment-based configuration with `@nestjs/config`
+- Configurable CORS origin for the frontend
+- PostgreSQL database access through Prisma 7 and `@prisma/adapter-pg`
+- Global Prisma module with connection lifecycle management
+- Institute and user data models with `OWNER`, `TEACHER`, and `STUDENT` roles
+- Distributed tracing, metrics, logs, and error reporting through NestJS Observe
+- Unit and end-to-end testing with Vitest
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+The backend is still under active development. Authentication and the frontend's student, teacher, course, attendance, examination, results, and fee APIs have not yet been implemented.
 
-## Project setup
+## Tech stack
 
-```bash
-$ npm install
+| Area | Technology |
+| --- | --- |
+| Framework | NestJS 12 |
+| Language | TypeScript |
+| Database | PostgreSQL |
+| ORM | Prisma 7 |
+| Database driver | `pg` with `@prisma/adapter-pg` |
+| Configuration | `@nestjs/config` and `dotenv` |
+| Observability | NestJS Observe |
+| Testing | Vitest and Supertest |
+| Linting and formatting | Oxlint and Prettier |
+
+## Project structure
+
+```text
+backend/
+├── prisma/
+│   └── schema.prisma          # Prisma datasource and data models
+├── scripts/
+│   └── test-db.mjs            # PostgreSQL connectivity check
+├── src/
+│   ├── generated/prisma/      # Generated Prisma client (gitignored)
+│   ├── health/                # Health check module and controller
+│   ├── prisma/                # Global Prisma module and service
+│   ├── app.controller.ts      # Root application endpoint
+│   ├── app.module.ts          # Application module and integrations
+│   ├── app.service.ts         # Root application service
+│   └── main.ts                # Server bootstrap and API configuration
+├── test/
+│   └── app.e2e-spec.ts        # End-to-end tests
+├── prisma7.config.ts          # Prisma CLI configuration
+├── vitest.config.ts           # Unit test configuration
+├── vitest.config.e2e.ts       # End-to-end test configuration
+└── package.json
 ```
 
-## Compile and run the project
+## Data model
+
+The current Prisma schema contains:
+
+- **Institute**: UUID identifier, name, unique code, timestamps, and related users
+- **User**: UUID identifier, institute relation, name, unique email, password hash, role, and timestamps
+- **Role**: `OWNER`, `TEACHER`, or `STUDENT`
+
+The Prisma client is generated into `src/generated/prisma` and is not committed to Git.
+
+## Prerequisites
+
+- Node.js and npm
+- A running PostgreSQL instance
+- A database and database user for EduManage
+
+## Setup
+
+Run all commands from the `backend` directory.
+
+### 1. Install dependencies
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npm install
 ```
 
-## Run tests
+### 2. Configure environment variables
+
+Create a `.env` file in the `backend` directory:
+
+```env
+DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/edumanage"
+PORT=3001
+FRONTEND_URL=http://localhost:3000
+OBSERVE_APP_KEY=your_app_key
+OBSERVE_APP_SECRET=your_app_secret
+```
+
+`DATABASE_URL` is required; `PrismaService` throws an error at startup when it is missing. The Observe variables are needed when connecting the application to NestJS Observe.
+
+### 3. Generate the Prisma client
+
+The Prisma configuration uses the non-default filename `prisma7.config.ts`, so pass it explicitly to Prisma CLI commands:
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npx prisma generate --config prisma7.config.ts
 ```
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+For local development, create and apply a migration with:
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+npx prisma migrate dev --config prisma7.config.ts
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### 4. Start the API
+
+```bash
+npm run start:dev
+```
+
+The API is available at `http://localhost:3001/api` by default.
+
+To verify database connectivity independently:
+
+```bash
+node --env-file=.env scripts/test-db.mjs
+```
+
+## API endpoints
+
+| Method | Endpoint | Description | Response |
+| --- | --- | --- | --- |
+| `GET` | `/api` | Application greeting | `Hello World!` |
+| `GET` | `/api/health` | Health check | `{"status":"ok","message":"EduManage API is running"}` |
+
+The listen port defaults to `3001`, and the allowed CORS origin defaults to `http://localhost:3000`.
+
+## Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run start` | Start the application |
+| `npm run start:dev` | Start in watch mode |
+| `npm run start:debug` | Start in debug and watch mode |
+| `npm run build` | Build the application into `dist` |
+| `npm run start:prod` | Run the compiled application |
+| `npm run lint` | Lint source and tests with Oxlint |
+| `npm run format` | Format source and tests with Prettier |
+| `npm test` | Run unit tests once |
+| `npm run test:watch` | Run unit tests in watch mode |
+| `npm run test:cov` | Run unit tests with coverage |
+| `npm run test:e2e` | Run end-to-end tests |
+
+The start scripts load `.env` through Node's `--env-file` option. The production start command expects environment variables to be supplied by the runtime.
+
+## Testing
+
+```bash
+# Unit tests
+npm test
+
+# End-to-end tests
+npm run test:e2e
+
+# Coverage
+npm run test:cov
+```
+
+The end-to-end suite imports `AppModule`, so it requires a valid `DATABASE_URL` and an accessible PostgreSQL database.
 
 ## Observability
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-This project is already instrumented. To connect it, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+The application is instrumented with NestJS Observe. To link it to an Observe application:
 
 ```bash
-$ npx @nestjs/observe link
+npx @nestjs/observe link
 ```
 
-It writes the app key and secret into `.env` and makes every `nest start` script (`start`, `start:dev`, `start:debug`) load it. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+This writes `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` to `.env`. In deployed environments, provide these values through the runtime environment instead.
 
-Or do it by hand: create an application and an API key at [observe.nestjs.com](https://observe.nestjs.com), and set the pair as `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment the app runs in.
+## Related documentation
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- [NestJS documentation](https://docs.nestjs.com)
+- [Prisma documentation](https://www.prisma.io/docs)
+- [NestJS Observe](https://observe.nestjs.com)
