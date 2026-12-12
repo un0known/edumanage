@@ -10,6 +10,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { useSessionUser } from "@/lib/session";
 import { useUsers, type AppUser } from "@/lib/use-users";
+import { PasswordInput } from "@/components/shared/password-input";
 
 const emptyForm = { name: "", email: "", password: "" };
 
@@ -117,7 +118,7 @@ export function TeachersPage() {
           <form onSubmit={save} className="space-y-4">
             <FormField label="Full name" required><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></FormField>
             <FormField label="Email" required><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required /></FormField>
-            {!editing && <FormField label="Password" required><Input type="password" autoComplete="new-password" minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required /></FormField>}
+            {!editing && <FormField label="Password" required><PasswordInput type="password" autoComplete="new-password" minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required /></FormField>}
             <div className="flex justify-end"><Button type="submit" disabled={saving}>{saving ? "Saving..." : editing ? "Save changes" : "Add teacher"}</Button></div>
           </form>
         </DialogContent>
