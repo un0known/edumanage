@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { FormField } from "@/components/shared/page";
 import { Button, Input } from "@/components/ui";
 import { forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema, type ForgotPasswordInput, type LoginInput, type RegisterInput, type ResetPasswordInput } from "@/lib/validations";
+import { api } from "@/lib/api";
 
 function PasswordInput({ registration, placeholder }: { registration: React.InputHTMLAttributes<HTMLInputElement>; placeholder: string }) {
   const [visible, setVisible] = useState(false);
@@ -18,11 +19,20 @@ function PasswordInput({ registration, placeholder }: { registration: React.Inpu
 
 export function LoginForm() {
   const router = useRouter();
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginInput>({ resolver: zodResolver(loginSchema), defaultValues: { email: "admin@apexlearning.in", password: "password", remember: true } });
-  async function onSubmit() {
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    toast.success("Welcome back!");
-    router.push("/dashboard");
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginInput>({ resolver: zodResolver(loginSchema), defaultValues: { email: "", password: "", remember: true } });
+  async function onSubmit(values: LoginInput) {
+    try {
+      const { accessToken, user } = await api<{ accessToken: string; user: unknown }>("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: values.email, password: values.password }),
+      });
+      sessionStorage.setItem("accessToken", accessToken);
+      sessionStorage.setItem("user", JSON.stringify(user));
+      toast.success("Welcome back!");
+      router.push("/dashboard");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Login failed");
+    }
   }
   return <div><div className="mb-7"><h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1><p className="mt-1 text-sm text-muted-foreground">Sign in to your EduManage account</p></div><form onSubmit={handleSubmit(onSubmit)} className="space-y-4"><FormField label="Email address" required error={errors.email?.message}><div className="relative"><Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input type="email" className="pl-9" placeholder="you@example.com" {...register("email")} /></div></FormField><FormField label="Password" required error={errors.password?.message}><PasswordInput registration={register("password")} placeholder="Enter your password" /></FormField><div className="flex items-center justify-between"><label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" {...register("remember")} className="h-4 w-4 rounded border-slate-300 text-indigo-600" />Remember me</label><Link href="/forgot-password" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">Forgot password?</Link></div><Button type="submit" className="w-full" disabled={isSubmitting}>{isSubmitting ? "Signing in..." : "Sign in"}<ArrowRight className="h-4 w-4" /></Button></form><p className="mt-6 text-center text-sm text-muted-foreground">Don&apos;t have an account? <Link href="/register" className="font-medium text-indigo-600 hover:text-indigo-700">Create account</Link></p></div>;
 }

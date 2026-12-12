@@ -6,10 +6,12 @@ import { Brand, SidebarNav } from "./sidebar-nav";
 import { Header } from "./header";
 import type { NavItem } from "@/types";
 import { Button } from "@/components/ui";
+import { roleLabels, useSessionUser } from "@/lib/session";
 
 export function DashboardShell({ children, navigation, isStudent = false }: { children: React.ReactNode; navigation: NavItem[]; isStudent?: boolean }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const user = useSessionUser();
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -18,7 +20,7 @@ export function DashboardShell({ children, navigation, isStudent = false }: { ch
         <Suspense fallback={<nav className="flex-1" />}><SidebarNav items={navigation} collapsed={collapsed} /></Suspense>
         <div className="border-t p-3">
           <div className={`rounded-lg bg-slate-50 p-3 ${collapsed ? "text-center" : ""}`}>
-            {collapsed ? <span className="text-xs font-semibold text-indigo-600">A</span> : <><p className="text-xs font-medium">Apex Learning Academy</p><p className="mt-0.5 text-[11px] text-muted-foreground">{isStudent ? "Student portal" : "Owner workspace"}</p></>}
+            {collapsed ? <span className="text-xs font-semibold text-indigo-600">A</span> : <><p className="text-xs font-medium">Apex Learning Academy</p><p className="mt-0.5 text-[11px] text-muted-foreground">{user ? `${roleLabels[user.role]} workspace` : "Not signed in"}</p></>}
           </div>
         </div>
       </aside>

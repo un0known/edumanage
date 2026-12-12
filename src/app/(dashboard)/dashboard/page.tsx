@@ -1,3 +1,7 @@
+'use client'
+
+import { useSessionUser } from "@/lib/session";
+import { useUsers } from "@/lib/use-users";
 import Link from "next/link";
 import { ArrowRight, BookOpen, CalendarCheck, CreditCard, GraduationCap, Megaphone, TrendingUp, Users, UserSquare2 } from "lucide-react";
 import { PageHeader, StatCard } from "@/components/shared/page";
@@ -7,18 +11,28 @@ import { announcements, batches, courses, payments, students, teachers } from "@
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 export default function DashboardPage() {
-  const recentStudents = students.slice(0, 5);
+  // const recentStudents = students.slice(0, 5);
+  const me = useSessionUser();
+  const { users, error } = useUsers();
+  const realStudents = users?.filter((u) => u.role === "STUDENT") ?? [];
+  const realTeachers = users?.filter((u) => u.role === "TEACHER") ?? [];
+  const recentStudents = [...realStudents]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 5);
   const pendingPayments = payments.filter((payment) => payment.status !== "paid").slice(0, 4);
   return (
     <div>
       <PageHeader
         title="Dashboard"
-        description="Welcome back, Aarav. Here's what's happening at your institute today."
+        // description="Welcome back, Aarav. Here's what's happening at your institute today."
+        description={error ? `Could not load users: ${error}` : `Welcome back, ${me?.name ?? "there"}. Courses, revenue, charts, fees and announcements are still sample data.`}
         action={<Button asChild><Link href="/students/new">Add student</Link></Button>}
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard title="Total students" value={String(students.length)} change="+12.5%" helper="vs last month" icon={Users} tone="indigo" />
-        <StatCard title="Total teachers" value={String(teachers.length)} change="+2" helper="this quarter" icon={UserSquare2} tone="violet" />
+        {/* <StatCard title="Total students" value={String(students.length)} change="+12.5%" helper="vs last month" icon={Users} tone="indigo" /> */}
+        {/* <StatCard title="Total teachers" value={String(teachers.length)} change="+2" helper="this quarter" icon={UserSquare2} tone="violet" /> */}
+        <StatCard title="Total students" value={users ? String(realStudents.length) : "..."} helper="in your institute" icon={Users} tone="indigo" />
+        <StatCard title="Total teachers" value={users ? String(realTeachers.length) : "..."} helper="in your institute" icon={UserSquare2} tone="violet" />
         <StatCard title="Active courses" value={String(courses.length)} helper={`${batches.length} running batches`} icon={BookOpen} tone="emerald" />
         <StatCard title="Monthly revenue" value={formatCurrency(674000)} change="+8.2%" helper="vs last month" icon={CreditCard} tone="amber" />
       </div>
@@ -34,11 +48,21 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="divide-y">
-              {recentStudents.map((student) => (
+              {/* {recentStudents.map((student) => (
                 <div key={student.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                   <Avatar name={student.fullName} />
                   <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{student.fullName}</p><p className="text-xs text-muted-foreground">{student.studentId} · {courses.find((course) => course.id === student.courseId)?.name}</p></div>
                   <div className="hidden text-right sm:block"><p className="text-sm text-slate-600">{formatDate(student.admissionDate)}</p><Badge variant={student.feeStatus === "paid" ? "success" : student.feeStatus === "overdue" ? "danger" : "warning"}>{student.feeStatus}</Badge></div>
+                </div>
+              ))} */}
+              {recentStudents.map((student) => (
+                <div key={student.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                  <Avatar name={student.name} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{student.name}</p>
+                    <p className="text-xs text-muted-foreground">{student.email}</p>
+                  </div>
+                  <p className="hidden text-sm text-slate-600 sm:block">{new Date(student.createdAt).toLocaleDateString("en-IN")}</p>
                 </div>
               ))}
             </div>

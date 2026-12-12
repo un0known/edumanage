@@ -6,13 +6,18 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Bell, ChevronDown, HelpCircle, Menu, PanelLeftClose, Search } from "lucide-react";
 import { Avatar, Button, Input } from "@/components/ui";
 import { pageTitles } from "@/constants/navigation";
-import { institute, students } from "@/lib/mock-data";
+import { institute } from "@/lib/mock-data";
+import { clearSession, roleLabels, useSessionUser } from "@/lib/session";
 
 export function Header({ onMenuClick, onToggleSidebar, collapsed }: { onMenuClick: () => void; onToggleSidebar: () => void; collapsed: boolean }) {
   const pathname = usePathname();
   const [search, setSearch] = useState("");
   const isStudent = pathname.startsWith("/student");
-  const user = isStudent ? { name: students[0].fullName, role: "Student", email: students[0].email } : { name: "Aarav Sharma", role: "Institute Owner", email: "admin@apexlearning.in" };
+  // const user = isStudent ? { name: students[0].fullName, role: "Student", email: students[0].email } : { name: "Aarav Sharma", role: "Institute Owner", email: "admin@apexlearning.in" };
+  const sessionUser = useSessionUser();
+  const user = sessionUser
+    ? { name: sessionUser.name, role: roleLabels[sessionUser.role], email: sessionUser.email }
+    : { name: "Guest", role: "Not signed in", email: "-" };
   const title = pageTitles[pathname] ?? "EduManage";
 
   return (
@@ -46,7 +51,7 @@ export function Header({ onMenuClick, onToggleSidebar, collapsed }: { onMenuClic
               <DropdownMenu.Item asChild><a href={isStudent ? "/student/profile" : "/settings"} className="block rounded-md px-2 py-2 text-sm hover:bg-slate-100">Profile settings</a></DropdownMenu.Item>
               <DropdownMenu.Item asChild><a href={isStudent ? "/dashboard" : "/student/dashboard"} className="block rounded-md px-2 py-2 text-sm hover:bg-slate-100">{isStudent ? "Owner view" : "Student view"}</a></DropdownMenu.Item>
               <DropdownMenu.Separator className="my-1 h-px bg-slate-100" />
-              <DropdownMenu.Item asChild><a href="/login" className="block rounded-md px-2 py-2 text-sm text-rose-600 hover:bg-rose-50">Sign out</a></DropdownMenu.Item>
+              <DropdownMenu.Item asChild><a href="/login" onClick={clearSession} className="block rounded-md px-2 py-2 text-sm text-rose-600 hover:bg-rose-50">Sign out</a></DropdownMenu.Item>
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>

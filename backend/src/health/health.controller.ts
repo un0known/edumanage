@@ -3,21 +3,22 @@ import { PrismaService } from '../prisma/prisma.service.js'; // adjust the path 
 
 @Controller('health')
 export class HealthController {
-    constructor(private readonly prisma:PrismaService) {}
+    constructor(private readonly prisma: PrismaService) { }
 
 
     @Get()
-    async check(){
+    async check() {
         let database = 'up';
 
-        try{
-            await this.prisma.$queryRaw`SELECT 1`
-        } catch{
+        try {
+            const healt = await this.prisma.$queryRaw`SELECT 1`
+            console.log(healt)
+        } catch {
             database = 'down';
         }
 
 
-        return{
+        return {
             status: "ok",
             message: "EduManage API is running",
             database

@@ -1,121 +1,128 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader, DataTableShell, FormField, TableToolbar } from "@/components/shared/page";
+import { PageHeader, DataTableShell, TableToolbar, FormField } from "@/components/shared/page";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { Avatar, Badge, Button, Card, CardContent, Input } from "@/components/ui";
-import { NativeSelect } from "@/components/ui/select";
+import { Avatar, Button, Card, CardContent, Input } from "@/components/ui";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { batches, teachers as initialTeachers } from "@/lib/mock-data";
-import { formatCurrency, formatDate } from "@/lib/utils";
-import type { Status, Teacher } from "@/types";
+import { api } from "@/lib/api";
+import { useSessionUser } from "@/lib/session";
+import { useUsers, type AppUser } from "@/lib/use-users";
 
-type TeacherForm = Omit<Teacher, "id" | "teacherId" | "subjects" | "assignedBatches"> & { subjects: string; assignedBatches: string };
-
-const emptyForm: TeacherForm = {
-  name: "",
-  email: "",
-  phone: "",
-  qualification: "",
-  experience: 0,
-  salary: 0,
-  joiningDate: "",
-  status: "active",
-  subjects: "",
-  assignedBatches: "",
-};
+const emptyForm = { name: "", email: "", password: "" };
 
 export function TeachersPage() {
-  const [teachers, setTeachers] = useState(initialTeachers);
+  const { users, error, reload } = useUsers();
+  const isOwner = useSessionUser()?.role === "OWNER";
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<"all" | Status>("all");
-  const [editing, setEditing] = useState<Teacher | null>(null);
-  const [form, setForm] = useState<TeacherForm>(emptyForm);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [deleting, setDeleting] = useState<Teacher | null>(null);
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<AppUser | null>(null);
+  const [deleting, setDeleting] = useState<AppUser | null>(null);
+  const [form, setForm] = useState(emptyForm);
+  const [saving, setSaving] = useState(false);
 
-  const filtered = useMemo(() => teachers.filter((teacher) => {
-    const matchesSearch = [teacher.name, teacher.email, teacher.teacherId].some((value) => value.toLowerCase().includes(search.toLowerCase()));
-    return matchesSearch && (status === "all" || teacher.status === status);
-  }), [teachers, search, status]);
+  const teachers = users?.filter((u) => u.role === "TEACHER") ?? [];
+  const filtered = teachers.filter((t) =>
+    [t.name, t.email].some((v) => v.toLowerCase().includes(search.toLowerCase()))
+  );
+  const message = error ? `Could not load teachers: ${error}` : !users ? "Loading teachers..." : filtered.length === 0 ? "No teachers found." : null;
 
-  function openDialog(teacher?: Teacher) {
-    setEditing(teacher ?? null);
-    setForm(teacher ? { ...teacher, subjects: teacher.subjects.join(", "), assignedBatches: teacher.assignedBatches.join(", ") } : emptyForm);
-    setDialogOpen(true);
+  function openForm(teacher: AppUser | null) {
+    setEditing(teacher);
+    setForm(teacher ? { name: teacher.name, email: teacher.email, password: "" } : emptyForm);
+    setOpen(true);
   }
 
-  function saveTeacher(event: React.FormEvent) {
+  async function save(event: React.FormEvent) {
     event.preventDefault();
-    if (!form.name || !form.email || !form.phone) return;
-    const value: Teacher = {
-      ...form,
-      id: editing?.id ?? `teacher-${crypto.randomUUID()}`,
-      teacherId: editing?.teacherId ?? `TCH${String(teachers.length + 1).padStart(3, "0")}`,
-      subjects: form.subjects.split(",").map((item) => item.trim()).filter(Boolean),
-      assignedBatches: form.assignedBatches.split(",").map((item) => item.trim()).filter(Boolean),
-      experience: Number(form.experience),
-      salary: Number(form.salary),
-    };
-    setTeachers((items) => editing ? items.map((item) => item.id === editing.id ? value : item) : [value, ...items]);
-    toast.success(editing ? "Teacher updated" : "Teacher added");
-    setDialogOpen(false);
+    setSaving(true);
+    try {
+      if (editing) {
+        await api(`/users/${editing.id}`, { method: "PATCH", body: JSON.stringify({ name: form.name, email: form.email }) });
+      } else {
+        await api("/users", { method: "POST", body: JSON.stringify({ ...form, role: "TEACHER" }) });
+      }
+      toast.success(editing ? "Teacher updated" : "Teacher added");
+      setOpen(false);
+      reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save teacher");
+    } finally {
+      setSaving(false);
+    }
   }
 
-  function update<K extends keyof TeacherForm>(key: K, value: TeacherForm[K]) {
-    setForm((current) => ({ ...current, [key]: value }));
+  async function remove() {
+    if (!deleting) return;
+    try {
+      await api(`/users/${deleting.id}`, { method: "DELETE" });
+      toast.success("Teacher removed");
+      reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not remove teacher");
+    }
   }
 
   return (
     <div>
-      <PageHeader title="Teachers" description={`${teachers.length} teachers across ${batches.length} batches`} action={<Button onClick={() => openDialog()}><Plus className="h-4 w-4" />Add teacher</Button>} />
+      <PageHeader
+        title="Teachers"
+        description={users ? `${teachers.length} teacher(s) in your institute` : "Your institute's teachers"}
+        action={isOwner ? <Button onClick={() => openForm(null)}><Plus className="h-4 w-4" />Add teacher</Button> : undefined}
+      />
       <Card>
         <CardContent className="space-y-4 p-5">
-          <TableToolbar search={search} onSearch={setSearch} placeholder="Search teachers...">
-            <NativeSelect value={status} onChange={(event) => setStatus(event.target.value as "all" | Status)} className="w-36"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></NativeSelect>
-          </TableToolbar>
+          <TableToolbar search={search} onSearch={setSearch} placeholder="Search teachers...">{null}</TableToolbar>
           <DataTableShell>
-            <table className="w-full min-w-[950px] text-sm">
-              <thead><tr className="border-y bg-slate-50/70 text-left text-xs font-medium uppercase tracking-wide text-slate-500"><th className="px-4 py-3">Teacher</th><th className="px-4 py-3">Contact</th><th className="px-4 py-3">Subjects</th><th className="px-4 py-3">Experience</th><th className="px-4 py-3">Salary</th><th className="px-4 py-3">Joined</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-y bg-slate-50/70 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+                  <th className="px-4 py-3">Teacher</th>
+                  <th className="px-4 py-3">Email</th>
+                  <th className="px-4 py-3">Joined</th>
+                  {isOwner && <th className="px-4 py-3 text-right">Actions</th>}
+                </tr>
+              </thead>
               <tbody className="divide-y">
-                {filtered.map((teacher) => <tr key={teacher.id} className="hover:bg-slate-50/70">
-                  <td className="px-4 py-3.5"><div className="flex items-center gap-3"><Avatar name={teacher.name} className="h-8 w-8" /><div><p className="font-medium">{teacher.name}</p><p className="text-xs text-muted-foreground">{teacher.teacherId} · {teacher.qualification}</p></div></div></td>
-                  <td className="px-4 py-3.5"><p className="text-slate-600">{teacher.email}</p><p className="text-xs text-muted-foreground">{teacher.phone}</p></td>
-                  <td className="px-4 py-3.5"><div className="flex max-w-44 flex-wrap gap-1">{teacher.subjects.map((subject) => <Badge key={subject} variant="secondary">{subject}</Badge>)}</div></td>
-                  <td className="px-4 py-3.5 text-slate-600">{teacher.experience} years</td>
-                  <td className="px-4 py-3.5 font-medium">{formatCurrency(teacher.salary)}</td>
-                  <td className="px-4 py-3.5 text-slate-600">{formatDate(teacher.joiningDate)}</td>
-                  <td className="px-4 py-3.5"><Badge variant={teacher.status === "active" ? "success" : "secondary"}>{teacher.status}</Badge></td>
-                  <td className="px-4 py-3.5"><div className="flex justify-end gap-1"><Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openDialog(teacher)} aria-label={`Edit ${teacher.name}`}><Pencil className="h-4 w-4" /></Button><Button variant="ghost" size="icon" className="h-8 w-8 text-rose-600 hover:bg-rose-50" onClick={() => setDeleting(teacher)} aria-label={`Delete ${teacher.name}`}><Trash2 className="h-4 w-4" /></Button></div></td>
-                </tr>)}
+                {filtered.map((teacher) => (
+                  <tr key={teacher.id} className="hover:bg-slate-50/70">
+                    <td className="px-4 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <Avatar name={teacher.name} className="h-8 w-8" />
+                        <p className="font-medium">{teacher.name}</p>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5 text-slate-600">{teacher.email}</td>
+                    <td className="px-4 py-3.5 text-slate-600">{new Date(teacher.createdAt).toLocaleDateString("en-IN")}</td>
+                    {isOwner && (
+                      <td className="px-4 py-3.5">
+                        <div className="flex justify-end gap-1">
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openForm(teacher)} aria-label={`Edit ${teacher.name}`}><Pencil className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-rose-600 hover:bg-rose-50" onClick={() => setDeleting(teacher)} aria-label={`Delete ${teacher.name}`}><Trash2 className="h-4 w-4" /></Button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
               </tbody>
             </table>
-            {filtered.length === 0 && <div className="flex flex-col items-center py-12 text-center"><Search className="mb-2 h-6 w-6 text-slate-400" /><p className="text-sm text-muted-foreground">No teachers match your filters.</p></div>}
+            {message && <p className="py-12 text-center text-sm text-muted-foreground">{message}</p>}
           </DataTableShell>
         </CardContent>
       </Card>
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent title={editing ? "Edit teacher" : "Add new teacher"} description="Manage teacher profile and assignment details." className="max-w-2xl">
-          <form onSubmit={saveTeacher} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Full name" required><Input value={form.name} onChange={(event) => update("name", event.target.value)} required /></FormField>
-              <FormField label="Email" required><Input type="email" value={form.email} onChange={(event) => update("email", event.target.value)} required /></FormField>
-              <FormField label="Phone" required><Input value={form.phone} onChange={(event) => update("phone", event.target.value)} required /></FormField>
-              <FormField label="Qualification" required><Input value={form.qualification} onChange={(event) => update("qualification", event.target.value)} required /></FormField>
-              <FormField label="Subjects" required><Input value={form.subjects} onChange={(event) => update("subjects", event.target.value)} placeholder="Physics, Mathematics" required /></FormField>
-              <FormField label="Assigned batch IDs"><Input value={form.assignedBatches} onChange={(event) => update("assignedBatches", event.target.value)} placeholder="batch-1, batch-2" /></FormField>
-              <FormField label="Experience (years)"><Input type="number" min="0" value={form.experience} onChange={(event) => update("experience", Number(event.target.value))} /></FormField>
-              <FormField label="Monthly salary"><Input type="number" min="0" value={form.salary} onChange={(event) => update("salary", Number(event.target.value))} /></FormField>
-              <FormField label="Joining date"><Input type="date" value={form.joiningDate} onChange={(event) => update("joiningDate", event.target.value)} /></FormField>
-              <FormField label="Status"><NativeSelect value={form.status} onChange={(event) => update("status", event.target.value as Status)}><option value="active">Active</option><option value="inactive">Inactive</option></NativeSelect></FormField>
-            </div>
-            <div className="flex justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button><Button type="submit">{editing ? "Save changes" : "Add teacher"}</Button></div>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent title={editing ? "Edit teacher" : "Add new teacher"} description={editing ? "Change their name or email." : "They will log in with this email and password."}>
+          <form onSubmit={save} className="space-y-4">
+            <FormField label="Full name" required><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></FormField>
+            <FormField label="Email" required><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required /></FormField>
+            {!editing && <FormField label="Password" required><Input type="password" autoComplete="new-password" minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required /></FormField>}
+            <div className="flex justify-end"><Button type="submit" disabled={saving}>{saving ? "Saving..." : editing ? "Save changes" : "Add teacher"}</Button></div>
           </form>
         </DialogContent>
       </Dialog>
-      <ConfirmDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)} title="Remove teacher?" description={`This will remove ${deleting?.name ?? "this teacher"} from your institute.`} onConfirm={() => { setTeachers((items) => items.filter((item) => item.id !== deleting?.id)); toast.success("Teacher removed"); }} />
+      <ConfirmDialog open={!!deleting} onOpenChange={(isOpen) => !isOpen && setDeleting(null)} title="Remove teacher?" description={`This will permanently remove ${deleting?.name ?? "this teacher"}.`} onConfirm={remove} />
     </div>
   );
 }
