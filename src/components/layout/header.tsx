@@ -6,7 +6,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Bell, ChevronDown, HelpCircle, Menu, PanelLeftClose, Search } from "lucide-react";
 import { Avatar, Button, Input } from "@/components/ui";
 import { pageTitles } from "@/constants/navigation";
-import { institute } from "@/lib/mock-data";
+// import { institute } from "@/lib/mock-data";
 import { clearSession, roleLabels, useSessionUser } from "@/lib/session";
 
 export function Header({ onMenuClick, onToggleSidebar, collapsed }: { onMenuClick: () => void; onToggleSidebar: () => void; collapsed: boolean }) {
@@ -26,7 +26,7 @@ export function Header({ onMenuClick, onToggleSidebar, collapsed }: { onMenuClic
       <Button variant="ghost" size="icon" className="hidden lg:inline-flex" onClick={onToggleSidebar} aria-label="Toggle sidebar"><PanelLeftClose className={collapsed ? "h-5 w-5 rotate-180" : "h-5 w-5"} /></Button>
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold lg:hidden">{title}</p>
-        <p className="hidden text-sm text-muted-foreground lg:block">{institute.name}</p>
+        <p className="hidden text-2xl font-bold text-muted-foreground lg:block">{sessionUser?.institute?.name ?? ""}</p>
       </div>
       <div className="ml-auto flex items-center gap-2">
         <div className="relative hidden md:block">

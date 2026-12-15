@@ -25,8 +25,9 @@ model Institute {
   code      String   @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
+  
   users     User[]
+  courses   Course[]
 }
 
 model User {
@@ -40,5 +41,28 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
+  @@index([instituteId])
+}
+
+enum CourseStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model Course {
+  id          String       @id @default(uuid())
+  instituteId String
+  institute   Institute    @relation(fields: [instituteId], references: [id])
+  name        String
+  code        String
+  duration    String
+  fees        Int
+  description String       @default("")
+  color       String       @default("#4f46e5")
+  status      CourseStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@unique([instituteId, code])
   @@index([instituteId])
 }

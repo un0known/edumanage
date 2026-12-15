@@ -9,11 +9,13 @@ import { AttendanceChart, RevenueChart } from "@/components/dashboard/charts";
 import { Avatar, Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import { announcements, batches, courses, payments, students, teachers } from "@/lib/mock-data";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { useCourses } from "@/lib/use-courses";
 
 export default function DashboardPage() {
   // const recentStudents = students.slice(0, 5);
   const me = useSessionUser();
   const { users, error } = useUsers();
+  const { courses: realCourses } = useCourses();
   const realStudents = users?.filter((u) => u.role === "STUDENT") ?? [];
   const realTeachers = users?.filter((u) => u.role === "TEACHER") ?? [];
   const recentStudents = [...realStudents]
@@ -33,7 +35,7 @@ export default function DashboardPage() {
         {/* <StatCard title="Total teachers" value={String(teachers.length)} change="+2" helper="this quarter" icon={UserSquare2} tone="violet" /> */}
         <StatCard title="Total students" value={users ? String(realStudents.length) : "..."} helper="in your institute" icon={Users} tone="indigo" />
         <StatCard title="Total teachers" value={users ? String(realTeachers.length) : "..."} helper="in your institute" icon={UserSquare2} tone="violet" />
-        <StatCard title="Active courses" value={String(courses.length)} helper={`${batches.length} running batches`} icon={BookOpen} tone="emerald" />
+        <StatCard title="Active courses" value={realCourses ? String(realCourses.filter((c) => c.status === "ACTIVE").length) : "..."} helper="in your institute" icon={BookOpen} tone="emerald" />
         <StatCard title="Monthly revenue" value={formatCurrency(674000)} change="+8.2%" helper="vs last month" icon={CreditCard} tone="amber" />
       </div>
       <div className="mt-5 grid gap-5 xl:grid-cols-3">

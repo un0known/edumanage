@@ -1,13 +1,14 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { api } from "@/lib/api";
 
 export type SessionUser = {
   id: string;
   name: string;
   email: string;
   role: "OWNER" | "TEACHER" | "STUDENT";
-  instituteId: string;
+  institute?: { id: string; name: string; code: string };
 };
 
 export const roleLabels = { OWNER: "Institute Owner", TEACHER: "Teacher", STUDENT: "Student" };
@@ -23,4 +24,10 @@ export function useSessionUser(): SessionUser | null {
 export function clearSession() {
   sessionStorage.removeItem("accessToken");
   sessionStorage.removeItem("user");
+}
+
+export async function startSession(accessToken: string) {
+  sessionStorage.setItem("accessToken", accessToken);
+  const profile = await api<SessionUser>("/auth/me");
+  sessionStorage.setItem("user", JSON.stringify(profile));
 }

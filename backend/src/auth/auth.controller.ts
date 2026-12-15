@@ -13,8 +13,8 @@ import { LoginDto } from './dto/login.dto.js';
 import { RegisterInstituteDto } from './dto/register-institute.dto.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import type { AuthUser } from './jwt-payload.js';
-import { Roles } from './roles.decorator.js';
-import { RolesGuard } from './roles.guard.js';
+// import { Roles } from './roles.decorator.js';
+// import { RolesGuard } from './roles.guard.js';
 
 @Controller('auth')
 export class AuthController {
@@ -38,10 +38,10 @@ export class AuthController {
   }
 
   // TEMPORARY: proves the roles guard works. Delete after testing.
-  @Get('roles-test')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('STUDENT')
-  rolesTest() {
-    return { message: 'You are a student' };
-  }
+  // @Get('roles-test')
+  // @UseGuards(JwtAuthGuard, RolesGuard)
+  // @Roles('STUDENT')
+  // rolesTest() {
+  //   return { message: 'You are a student' };
+  // }
 }
