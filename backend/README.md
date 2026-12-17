@@ -107,6 +107,22 @@ For local development, create and apply a migration with:
 npx prisma migrate dev --config prisma7.config.ts
 ```
 
+Start Prisma Studio with the project wrapper:
+
+```bash
+npm run studio
+```
+
+The wrapper loads `.env` and starts Prisma Studio with `prisma7.config.ts`. If `DATABASE_URL` contains `sslrootcert` (as in the AWS RDS setup), it passes that CA bundle to Node's TLS trust store and removes only that parameter from the URL passed to Studio. This works around Studio's PostgreSQL metadata connection issue without editing `.env` or disabling certificate verification. The CA file path is resolved from the backend directory.
+
+Extra Prisma Studio options can be forwarded, for example:
+
+```bash
+npm run studio -- --browser none --port 5557
+```
+
+The direct command `npx prisma studio --config prisma7.config.ts` runs the Prisma CLI's Studio command and explicitly selects this project's Prisma config. For RDS connections with `sslrootcert`, use `npm run studio` so the TLS workaround is applied.
+
 ### 4. Start the API
 
 ```bash
