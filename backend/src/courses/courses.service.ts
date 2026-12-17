@@ -7,7 +7,7 @@ const isDuplicate = (error: unknown) => (error as { code?: string }).code === 'P
 
 @Injectable()
 export class CoursesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   findAll(instituteId: string) {
     return this.prisma.course.findMany({
@@ -40,8 +40,15 @@ export class CoursesService {
   }
 
   async remove(instituteId: string, id: string) {
-    const { count } = await this.prisma.course.deleteMany({ where: { id, instituteId } });
-    if (count === 0) throw new NotFoundException('Course not found');
-    return { deleted: true };
+    try {
+      const { count } = await this.prisma.course.deleteMany({ where: { id, instituteId } });
+      if (count === 0) throw new NotFoundException('Course not found');
+      return { deleted: true };
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2003') {
+        throw new ConflictException('This course still has batches. Delete them first.');
+      }
+      throw error;
+    }
   }
 }
