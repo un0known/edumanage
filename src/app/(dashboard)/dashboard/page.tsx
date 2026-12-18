@@ -10,12 +10,15 @@ import { Avatar, Badge, Button, Card, CardContent, CardHeader, CardTitle } from 
 import { announcements, batches, courses, payments, students, teachers } from "@/lib/mock-data";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useCourses } from "@/lib/use-courses";
+import { useBatches } from "@/lib/use-batches";
 
 export default function DashboardPage() {
   // const recentStudents = students.slice(0, 5);
   const me = useSessionUser();
   const { users, error } = useUsers();
   const { courses: realCourses } = useCourses();
+  // Real batches, used for the "running batches" line under Active courses
+  const { batches: realBatches } = useBatches();
   const realStudents = users?.filter((u) => u.role === "STUDENT") ?? [];
   const realTeachers = users?.filter((u) => u.role === "TEACHER") ?? [];
   const recentStudents = [...realStudents]
@@ -31,11 +34,9 @@ export default function DashboardPage() {
         action={<Button asChild><Link href="/students/new">Add student</Link></Button>}
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {/* <StatCard title="Total students" value={String(students.length)} change="+12.5%" helper="vs last month" icon={Users} tone="indigo" /> */}
-        {/* <StatCard title="Total teachers" value={String(teachers.length)} change="+2" helper="this quarter" icon={UserSquare2} tone="violet" /> */}
         <StatCard title="Total students" value={users ? String(realStudents.length) : "..."} helper="in your institute" icon={Users} tone="indigo" />
         <StatCard title="Total teachers" value={users ? String(realTeachers.length) : "..."} helper="in your institute" icon={UserSquare2} tone="violet" />
-        <StatCard title="Active courses" value={realCourses ? String(realCourses.filter((c) => c.status === "ACTIVE").length) : "..."} helper="in your institute" icon={BookOpen} tone="emerald" />
+        <StatCard title="Active courses" value={realCourses ? String(realCourses.filter((c) => c.status === "ACTIVE").length) : "..."} helper={realBatches ? `${realBatches.filter((b) => b.status === "ACTIVE").length} running batches` : "..."} icon={BookOpen} tone="emerald" />
         <StatCard title="Monthly revenue" value={formatCurrency(674000)} change="+8.2%" helper="vs last month" icon={CreditCard} tone="amber" />
       </div>
       <div className="mt-5 grid gap-5 xl:grid-cols-3">
@@ -50,13 +51,6 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="divide-y">
-              {/* {recentStudents.map((student) => (
-                <div key={student.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                  <Avatar name={student.fullName} />
-                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{student.fullName}</p><p className="text-xs text-muted-foreground">{student.studentId} · {courses.find((course) => course.id === student.courseId)?.name}</p></div>
-                  <div className="hidden text-right sm:block"><p className="text-sm text-slate-600">{formatDate(student.admissionDate)}</p><Badge variant={student.feeStatus === "paid" ? "success" : student.feeStatus === "overdue" ? "danger" : "warning"}>{student.feeStatus}</Badge></div>
-                </div>
-              ))} */}
               {recentStudents.map((student) => (
                 <div key={student.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                   <Avatar name={student.name} />

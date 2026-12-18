@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, Clock3, Pencil, Plus, Trash2 } from "lucide-react";
+import { BookOpen, Clock3, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, FormField, TableToolbar } from "@/components/shared/page";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -101,16 +101,45 @@ export function CoursesPage() {
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {filtered.map((course) => <Card key={course.id} className="flex flex-col">
           <CardContent className="flex flex-1 flex-col p-5">
+            {/* Top row: coloured icon and status badge */}
             <div className="flex items-start justify-between">
               <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${colorClasses[colorName(course.color)]}`}><BookOpen className="h-5 w-5" /></div>
               <Badge variant={course.status === "ACTIVE" ? "success" : "secondary"}>{course.status.toLowerCase()}</Badge>
             </div>
-            <div className="mt-4"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{course.code}</p><h2 className="mt-1 text-lg font-semibold">{course.name}</h2><p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">{course.description}</p></div>
+
+            {/* Course code, name and description */}
+            <div className="mt-4">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{course.code}</p>
+              <h2 className="mt-1 text-lg font-semibold">{course.name}</h2>
+              <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">{course.description}</p>
+            </div>
+
+            {/* Duration, real student count and fee */}
             <div className="mt-4 grid grid-cols-2 gap-3 border-y py-4 text-sm">
               <div className="flex items-center gap-2 text-slate-600"><Clock3 className="h-4 w-4 text-slate-400" />{course.duration}</div>
-              <div className="font-semibold">{formatCurrency(course.fees)} <span className="text-xs font-normal text-muted-foreground">total fee</span></div>
+              <div className="flex items-center gap-2 text-slate-600"><Users className="h-4 w-4 text-slate-400" />{course.studentCount} students</div>
+              <div className="col-span-2 font-semibold">{formatCurrency(course.fees)} <span className="text-xs font-normal text-muted-foreground">total fee</span></div>
             </div>
-            {isOwner && <div className="mt-4 flex justify-end gap-1"><Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openDialog(course)} aria-label={`Edit ${course.name}`}><Pencil className="h-4 w-4" /></Button><Button variant="ghost" size="icon" className="h-8 w-8 text-rose-600 hover:bg-rose-50" onClick={() => setDeleting(course)} aria-label={`Delete ${course.name}`}><Trash2 className="h-4 w-4" /></Button></div>}
+
+            {/* Teacher initials (up to 3) on the left, owner buttons on the right */}
+            <div className="mt-4 flex items-center justify-between">
+              <div className="flex -space-x-2">
+                {course.teachers.slice(0, 3).map((teacher) => (
+                  <div key={teacher.id} title={teacher.name} className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-indigo-100 text-[10px] font-semibold text-indigo-700">
+                    {teacher.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}
+                  </div>
+                ))}
+              </div>
+              {isOwner && (
+                <div className="flex gap-1">
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openDialog(course)} aria-label={`Edit ${course.name}`}><Pencil className="h-4 w-4" /></Button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 text-rose-600 hover:bg-rose-50" onClick={() => setDeleting(course)} aria-label={`Delete ${course.name}`}><Trash2 className="h-4 w-4" /></Button>
+                </div>
+              )}
+            </div>
+
+            {/* Real number of batches that belong to this course */}
+            <p className="mt-3 text-xs text-muted-foreground">{course.batchCount} batches associated</p>
           </CardContent>
         </Card>)}
       </div>

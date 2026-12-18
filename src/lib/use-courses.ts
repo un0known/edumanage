@@ -12,6 +12,10 @@ export type ApiCourse = {
   description: string;
   color: string;
   status: "ACTIVE" | "INACTIVE";
+  // These three come from the batches (read-only, calculated by the backend)
+  batchCount: number;
+  studentCount: number;
+  teachers: { id: string; name: string }[];
 };
 
 export function useCourses() {
