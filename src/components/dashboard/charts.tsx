@@ -2,7 +2,8 @@
 
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui";
-import { attendanceOverview, revenueByMonth } from "@/lib/mock-data";
+import { revenueByMonth } from "@/lib/mock-data";
+import { todayString, useAttendanceSummary } from "@/lib/use-attendance-summary";
 
 const tooltipStyle = {
   border: "1px solid #e2e8f0",
@@ -70,11 +71,27 @@ export function AdmissionChart() {
 
 export function AttendanceChart() {
   const colors = ["#4f46e5", "#f59e0b", "#e11d48"];
+  const today = todayString();
+  const { summary, error } = useAttendanceSummary(today);
+
+  // Counts for the donut, and percentages for the legend
+  const total = summary?.total ?? 0;
   const data = [
-    { name: "Present", value: 88 },
-    { name: "Late", value: 6 },
-    { name: "Absent", value: 6 },
+    { name: "Present", value: summary?.present ?? 0 },
+    { name: "Late", value: summary?.late ?? 0 },
+    { name: "Absent", value: summary?.absent ?? 0 },
   ];
+  const percent = (value: number) => (total ? Math.round((value / total) * 100) : 0);
+
+  // Text shown instead of the chart when there is nothing to draw
+  const message = error
+    ? "Attendance is not available."
+    : !summary
+      ? "Loading attendance..."
+      : total === 0
+        ? "No attendance marked for today yet."
+        : null;
+
   return (
     <Card className="h-full">
       <CardHeader>
@@ -82,28 +99,39 @@ export function AttendanceChart() {
         <CardDescription>Overall attendance across all batches</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="flex items-center gap-4">
-          <div className="h-44 w-44 shrink-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={data} dataKey="value" nameKey="name" innerRadius={50} outerRadius={72} paddingAngle={3}>
-                  {data.map((entry, index) => <Cell key={entry.name} fill={colors[index]} />)}
-                </Pie>
-                <Tooltip contentStyle={tooltipStyle} formatter={(value) => `${value}%`} />
-              </PieChart>
-            </ResponsiveContainer>
+        {message ? (
+          <div className="flex h-44 items-center justify-center text-sm text-muted-foreground">{message}</div>
+        ) : (
+          <div className="flex items-center gap-4">
+            <div className="h-44 w-44 shrink-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={data} dataKey="value" nameKey="name" innerRadius={50} outerRadius={72} paddingAngle={3}>
+                    {data.map((entry, index) => <Cell key={entry.name} fill={colors[index]} />)}
+                  </Pie>
+                  <Tooltip contentStyle={tooltipStyle} formatter={(value) => `${value} students`} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="flex-1 space-y-3">
+              {data.map((item, index) => (
+                <div key={item.name} className="flex items-center justify-between text-sm">
+                  <span className="flex items-center gap-2 text-slate-600"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colors[index] }} />{item.name}</span>
+                  <span className="font-semibold">{percent(item.value)}%</span>
+                </div>
+              ))}
+            </div>
           </div>
-          <div className="flex-1 space-y-3">
-            {data.map((item, index) => (
-              <div key={item.name} className="flex items-center justify-between text-sm">
-                <span className="flex items-center gap-2 text-slate-600"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colors[index] }} />{item.name}</span>
-                <span className="font-semibold">{item.value}%</span>
-              </div>
-            ))}
-          </div>
-        </div>
+        )}
+
+        {/* The last 3 days: weekday name and the share of students who attended */}
         <div className="mt-4 grid grid-cols-3 gap-2 border-t pt-4 text-center">
-          {attendanceOverview.slice(0, 3).map((day) => <div key={day.day}><p className="text-xs text-muted-foreground">{day.day}</p><p className="mt-1 text-sm font-semibold">{day.present}%</p></div>)}
+          {(summary?.recent ?? []).map((day) => (
+            <div key={day.date}>
+              <p className="text-xs text-muted-foreground">{new Date(`${day.date}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short" })}</p>
+              <p className="mt-1 text-sm font-semibold">{day.percentage === null ? "—" : `${day.percentage}%`}</p>
+            </div>
+          ))}
         </div>
       </CardContent>
     </Card>
