@@ -29,6 +29,7 @@ model Institute {
   users     User[]
   courses   Course[]
   batches   Batch[]
+  attendance Attendance[]
 }
 
 model User {
@@ -46,6 +47,7 @@ model User {
 
   teachingBatches  Batch[]
   batchEnrollments BatchStudent[]
+  attendance Attendance[]
 }
 
 enum CourseStatus {
@@ -101,6 +103,7 @@ model Batch {
   updatedAt   DateTime     @updatedAt
 
   students    BatchStudent[]
+  attendance Attendance[]
 
   @@index([instituteId])
   @@index([courseId])
@@ -115,4 +118,28 @@ model BatchStudent {
 
   @@id([batchId, studentId])
   @@index([studentId])
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+}
+
+model Attendance {
+  id          String           @id @default(uuid())
+  instituteId String
+  institute   Institute        @relation(fields: [instituteId], references: [id])
+  batchId     String
+  batch       Batch            @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  date        DateTime         @db.Date   // date only, no time of day
+  status      AttendanceStatus
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  // A student can have only one mark per batch per day
+  @@unique([batchId, studentId, date])
+  @@index([instituteId, date])
 }

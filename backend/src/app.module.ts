@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { CoursesModule } from './courses/courses.module.js';
 import { BatchesModule } from './batches/batches.module.js';
+import { AttendanceModule } from './attendance/attendance.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -29,6 +30,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UsersModule,
     CoursesModule,
     BatchesModule,
+    AttendanceModule,
   ],
   controllers: [AppController],
   providers: [AppService],
