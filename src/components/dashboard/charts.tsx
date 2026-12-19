@@ -3,7 +3,7 @@
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui";
 import { revenueByMonth } from "@/lib/mock-data";
-import { todayString, useAttendanceSummary } from "@/lib/use-attendance-summary";
+import { useAttendanceSummary, useTodayString } from "@/lib/use-attendance-summary";
 
 const tooltipStyle = {
   border: "1px solid #e2e8f0",
@@ -71,7 +71,7 @@ export function AdmissionChart() {
 
 export function AttendanceChart() {
   const colors = ["#4f46e5", "#f59e0b", "#e11d48"];
-  const today = todayString();
+  const today = useTodayString();
   const { summary, error } = useAttendanceSummary(today);
 
   // Counts for the donut, and percentages for the legend
