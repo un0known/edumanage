@@ -1,10 +1,16 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SaveAttendanceDto } from './dto/attendance.dto.js';
+import { RedisService } from '../redis/redis.service.js';
 
 @Injectable()
 export class AttendanceService {
-    constructor(private readonly prisma: PrismaService) { }
+    // constructor(private readonly prisma: PrismaService) { }
+    // RedisService added next to PrismaService
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly redis: RedisService,
+    ) { }
 
     // Makes sure the batch exists AND belongs to the caller's institute
     private async checkBatch(instituteId: string, batchId: string) {
@@ -20,6 +26,12 @@ export class AttendanceService {
         const day = new Date(date);
         if (Number.isNaN(day.getTime())) throw new BadRequestException('Invalid date');
         return day;
+    }
+
+    // The note's name in Redis. Includes the institute id,
+    // so one institute can never read another institute's note.
+    private summaryKey(instituteId: string, isoDate: string) {
+        return `attendance-summary:${instituteId}:${isoDate}`;
     }
 
     // The "sheet": every enrolled student with their mark for the chosen day
@@ -95,58 +107,75 @@ export class AttendanceService {
                 }),
             ),
         );
+        
+        // The saved day shows up in 3 summaries (itself + the next 2 days).
+        // Delete those notes so the next request reads fresh numbers.
+        const staleKeys = [0, 1, 2].map((n) => {
+            const d = new Date(day);
+            d.setUTCDate(d.getUTCDate() + n);
+            return this.summaryKey(instituteId, d.toISOString().slice(0, 10));
+        });
+        await this.redis.del(...staleKeys);
         return { saved: studentIds.length };
     }
 
     // Totals for one day across ALL batches, plus the last 3 days for the small row
     async summary(instituteId: string, date: string) {
-        const day = this.toDate(date);
+        const day = this.toDate(date); // rejects bad dates BEFORE we touch Redis
 
-        // Start of the 3-day window (the chosen day and the 2 days before it)
-        const from = new Date(day);
-        from.setUTCDate(from.getUTCDate() - 2);
+        // Name of the note. Built from the cleaned-up day ("2026-12-18"),
+        // so weird text from the URL can never become a Redis key.
+        const cacheKey = this.summaryKey(instituteId, day.toISOString().slice(0, 10));
 
-        // One query: count marks grouped by day and status
-        const grouped = await this.prisma.attendance.groupBy({
-            by: ['date', 'status'],
-            where: { instituteId, date: { gte: from, lte: day } },
-            _count: { _all: true },
-        });
+        // Look in Redis first. The function below runs ONLY if the note is missing.
+        // 60 = keep the note for 60 seconds.
+        return this.redis.getOrSet(cacheKey, 60, async () => {
+            // Start of the 3-day window (the chosen day and the 2 days before it)
+            const from = new Date(day);
+            from.setUTCDate(from.getUTCDate() - 2);
 
-        // Build a small table: "2026-12-18" -> { PRESENT: 5, LATE: 1, ABSENT: 0 }
-        const perDay = new Map<string, Record<string, number>>();
-        for (const row of grouped) {
-            const key = row.date.toISOString().slice(0, 10);
-            const entry = perDay.get(key) ?? { PRESENT: 0, LATE: 0, ABSENT: 0 };
-            entry[row.status] = row._count._all;
-            perDay.set(key, entry);
-        }
+            // One query: count marks grouped by day and status
+            const grouped = await this.prisma.attendance.groupBy({
+                by: ['date', 'status'],
+                where: { instituteId, date: { gte: from, lte: day } },
+                _count: { _all: true },
+            });
 
-        // The three days in order: oldest first, chosen day last
-        const recent = [2, 1, 0].map((daysAgo) => {
-            const d = new Date(day);
-            d.setUTCDate(d.getUTCDate() - daysAgo);
-            const key = d.toISOString().slice(0, 10);
-            const c = perDay.get(key) ?? { PRESENT: 0, LATE: 0, ABSENT: 0 };
-            const total = c.PRESENT + c.LATE + c.ABSENT;
-            const attended = c.PRESENT + c.LATE; // late still counts as attended
+            // Build a small table: "2026-12-18" -> { PRESENT: 5, LATE: 1, ABSENT: 0 }
+            const perDay = new Map<string, Record<string, number>>();
+            for (const row of grouped) {
+                const key = row.date.toISOString().slice(0, 10);
+                const entry = perDay.get(key) ?? { PRESENT: 0, LATE: 0, ABSENT: 0 };
+                entry[row.status] = row._count._all;
+                perDay.set(key, entry);
+            }
+
+            // The three days in order: oldest first, chosen day last
+            const recent = [2, 1, 0].map((daysAgo) => {
+                const d = new Date(day);
+                d.setUTCDate(d.getUTCDate() - daysAgo);
+                const key = d.toISOString().slice(0, 10);
+                const c = perDay.get(key) ?? { PRESENT: 0, LATE: 0, ABSENT: 0 };
+                const total = c.PRESENT + c.LATE + c.ABSENT;
+                const attended = c.PRESENT + c.LATE; // late still counts as attended
+                return {
+                    date: key,
+                    total,
+                    attended,
+                    percentage: total ? Math.round((attended / total) * 100) : null, // null = nothing marked
+                };
+            });
+
+            // The chosen day's numbers for the donut chart
+            const today = perDay.get(date) ?? { PRESENT: 0, LATE: 0, ABSENT: 0 };
             return {
-                date: key,
-                total,
-                attended,
-                percentage: total ? Math.round((attended / total) * 100) : null, // null = nothing marked
+                date,
+                present: today.PRESENT,
+                late: today.LATE,
+                absent: today.ABSENT,
+                total: today.PRESENT + today.LATE + today.ABSENT,
+                recent,
             };
         });
-
-        // The chosen day's numbers for the donut chart
-        const today = perDay.get(date) ?? { PRESENT: 0, LATE: 0, ABSENT: 0 };
-        return {
-            date,
-            present: today.PRESENT,
-            late: today.LATE,
-            absent: today.ABSENT,
-            total: today.PRESENT + today.LATE + today.ABSENT,
-            recent,
-        };
     }
 }
