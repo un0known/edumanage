@@ -1,15 +1,16 @@
 services:
   # Local Postgres: a copy of your RDS data, for learning and development
   db:
-    image: postgres:16 # use the same major version as your RDS
+    image: postgres:19 # use the same major version as your RDS
     container_name: edumanage-db
     environment:
       POSTGRES_PASSWORD: localpass
       POSTGRES_DB: edumanage
     ports:
-      - "5433:5432" # host 5433 -> container 5432 (avoids clashing with a Postgres on your PC)
+      - "127.0.0.1:5434:5432" 
+      # - "5433:5432" # host 5433 -> container 5432 (avoids clashing with a Postgres on your PC)
     volumes:
-      - pgdata:/var/lib/postgresql/data # keeps data when the container is removed
+      - pgdata:/var/lib/postgresql # keeps data when the container is removed
     healthcheck:
       # lets other services wait until Postgres is ready
       test: [ "CMD-SHELL", "pg_isready -U postgres -d edumanage" ]
@@ -55,7 +56,7 @@ services:
       context: .
       args:
         # Baked into the JS at build time. Must be what your browser uses to reach the backend.
-        NEXT_PUBLIC_API_URL: http://localhost:3001
+        NEXT_PUBLIC_API_URL: http://localhost:3001/api
     container_name: edumanage-web
     ports:
       - "3000:3000"
