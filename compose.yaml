@@ -1,0 +1,68 @@
+services:
+  # Local Postgres: a copy of your RDS data, for learning and development
+  db:
+    image: postgres:19 # use the same major version as your RDS
+    container_name: edumanage-db
+    environment:
+      POSTGRES_PASSWORD: localpass
+      POSTGRES_DB: edumanage
+    ports:
+      - "127.0.0.1:5434:5432" 
+      # - "5433:5432" # host 5433 -> container 5432 (avoids clashing with a Postgres on your PC)
+    volumes:
+      - pgdata:/var/lib/postgresql # keeps data when the container is removed
+    healthcheck:
+      # lets other services wait until Postgres is ready
+      test: [ "CMD-SHELL", "pg_isready -U postgres -d edumanage" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Your existing Redis service, unchanged
+  redis:
+    image: redis:7-alpine
+    container_name: edumanage-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # NestJS backend
+  backend:
+    build: ./backend
+    container_name: edumanage-api
+    env_file: ./backend/.env.docker # JWT secret and other settings
+    environment:
+      # Overrides any DATABASE_URL in the env file.
+      # "db" is the service name above. Compose makes it work as a hostname.
+      # No SSL options needed: this is a local database.
+      DATABASE_URL: postgresql://postgres:localpass@db:5432/edumanage
+    ports:
+      - "3001:3001"
+    depends_on:
+      db:
+        condition: service_healthy # start only after Postgres is ready
+
+  # Next.js frontend
+  frontend:
+    build:
+      context: .
+      args:
+        # Baked into the JS at build time. Must be what your browser uses to reach the backend.
+        NEXT_PUBLIC_API_URL: http://localhost:3001/api
+    container_name: edumanage-web
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  redis_data:

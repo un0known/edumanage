@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
 export type AttendanceSummary = {
@@ -18,11 +18,22 @@ export function todayString() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function useAttendanceSummary(date: string) {
+export function useTodayString() {
+  const [today, setToday] = useState<string | null>(null);
+
+  useEffect(() => {
+    startTransition(() => setToday(todayString()));
+  }, []);
+
+  return today;
+}
+
+export function useAttendanceSummary(date: string | null) {
   const [state, setState] = useState<{ date: string; data: AttendanceSummary } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!date) return;
     let cancelled = false; // ignore answers that arrive after the date changed
     api<AttendanceSummary>(`/attendance/summary?date=${date}`)
       .then((data) => {

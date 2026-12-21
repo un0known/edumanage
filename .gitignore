@@ -53,3 +53,5 @@ pnpm-debug.log*
 Thumbs.db
 # Old corrupted Git backup
 .git-corrupted-backup/
+
+*.dump

@@ -8,6 +8,7 @@ import { PageHeader, StatCard } from "@/components/shared/page";
 import { Avatar, Badge, Button, Card, CardContent, Input } from "@/components/ui";
 import { NativeSelect } from "@/components/ui/select";
 import { api } from "@/lib/api";
+import { useTodayString } from "@/lib/use-attendance-summary";
 import { useBatches } from "@/lib/use-batches";
 import { cn, formatDate } from "@/lib/utils";
 
@@ -22,21 +23,16 @@ type SheetRow = {
   attendancePercentage: number | null;          // null = no history yet
 };
 
-// Today's date as "YYYY-MM-DD" in the user's own time zone
-function todayString() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 export function AttendancePage() {
   const { batches } = useBatches();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const today = useTodayString();
 
   // The chosen batch and date live in the web address, so a refresh keeps them
   const batchParam = searchParams.get("batch") ?? "";
-  const date = searchParams.get("date") ?? todayString();
+  const date = searchParams.get("date") ?? today ?? "";
 
   const [sheet, setSheet] = useState<{ key: string; rows: SheetRow[] } | null>(null);
   const [edits, setEdits] = useState<{ key: string; marks: Record<string, Mark> }>({ key: "", marks: {} });
@@ -152,7 +148,7 @@ export function AttendancePage() {
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard title="Present" value={String(count("present"))} helper={`${rows?.length ?? 0} students`} icon={Check} tone="emerald" />
         <StatCard title="Late arrivals" value={String(count("late"))} helper="Marked for this day" icon={Clock3} tone="amber" />
-        <StatCard title="Absent" value={String(count("absent"))} helper={formatDate(date)} icon={X} tone="rose" />
+        <StatCard title="Absent" value={String(count("absent"))} helper={date ? formatDate(date) : "Loading date..."} icon={X} tone="rose" />
       </div>
 
       <Card className="mt-5">
