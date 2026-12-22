@@ -1,8 +1,11 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, Logger } from '@nestjs/common';
 import { Redis } from 'ioredis';
+
 
 @Injectable()
 export class RedisService implements OnModuleDestroy {
+
+  private readonly logger = new Logger(RedisService.name);
   // One shared connection for the whole app.
   // In Docker, REDIS_URL is redis://redis:6379.
   // On your PC without Docker, it falls back to localhost.
@@ -40,10 +43,12 @@ export class RedisService implements OnModuleDestroy {
     // 1. Look on the board
     const cached = await this.client.get(key);
     if (cached !== null) {
+      this.logger.log(`HIT  ${key}`); // answered from Redis, no database
       return JSON.parse(cached) as T; // 2. Found: return it, no database
     }
 
     // 3. Not found: ask the database, pin the answer, return it
+    this.logger.log(`MISS ${key}`); // note missing, so we ask the database
     const fresh = await loader();
     await this.client.set(key, JSON.stringify(fresh), 'EX', seconds);
     return fresh;
