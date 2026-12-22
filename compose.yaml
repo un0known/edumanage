@@ -44,11 +44,14 @@ services:
       # "db" is the service name above. Compose makes it work as a hostname.
       # No SSL options needed: this is a local database.
       DATABASE_URL: postgresql://postgres:localpass@db:5432/edumanage
+      REDIS_URL: redis://redis:6379   # "redis" = the service name
     ports:
       - "3001:3001"
     depends_on:
       db:
         condition: service_healthy # start only after Postgres is ready
+      redis:
+        condition: service_healthy
 
   # Next.js frontend
   frontend:
