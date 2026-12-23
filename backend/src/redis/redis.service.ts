@@ -59,6 +59,11 @@ export class RedisService implements OnModuleDestroy {
     if (keys.length) await this.client.del(...keys);
   }
 
+  // Read a value and delete it in one step, so a token can be used only once
+  take(key: string) {
+    return this.client.getdel(key);
+  }
+  
   // Close the connection when the app shuts down
   async onModuleDestroy() {
     await this.client.quit();

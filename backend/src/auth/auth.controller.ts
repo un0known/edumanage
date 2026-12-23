@@ -5,23 +5,34 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Req, // NEW
+  Res,
+  UnauthorizedException, // NEW
   UseGuards,
 } from '@nestjs/common';
-import { AuthService } from './auth.service.js';
+import type { Request, Response } from 'express'; // CHANGED: Request added
+import { AuthService, REFRESH_SECONDS } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterInstituteDto } from './dto/register-institute.dto.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import type { AuthUser } from './jwt-payload.js';
-// import { Roles } from './roles.decorator.js';
-// import { RolesGuard } from './roles.guard.js';
 
-// Expose public registration/login endpoints and authenticated profile access.
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService) { }
 
-  // Register a new institute and return the authenticated account details.
+  // NEW: one place that sets the refresh cookie
+  private setRefreshCookie(res: Response, token: string) {
+    res.cookie('refreshToken', token, {
+      httpOnly: true, // scripts on the page cannot read it
+      sameSite: 'lax', // not sent along with requests from other websites
+      secure: process.env.NODE_ENV === 'production', // HTTPS only when live
+      path: '/api/auth', // sent only to /api/auth/... routes
+      maxAge: REFRESH_SECONDS * 1000, // in milliseconds
+    });
+  }
+
   @Post('register-institute')
   registerInstitute(@Body() dto: RegisterInstituteDto) {
     return this.authService.registerInstitute(dto);
@@ -30,22 +41,50 @@ export class AuthController {
   // Authenticate institute credentials and return an access token.
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  login(@Body() dto: LoginDto) {
-    return this.authService.login(dto);
+  async login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { refreshToken, ...result } = await this.authService.login(dto);
+    this.setRefreshCookie(res, refreshToken); // CHANGED: uses the helper
+    return result;
   }
 
-  // Return the profile of the user extracted from the valid JWT.
+
+  // NEW: swap the cookie for a new access token
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  async refresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+
+    const oldToken = req.cookies?.refreshToken as string | undefined;
+    if (!oldToken) throw new UnauthorizedException('No session');
+
+    const { refreshToken, ...result } = await this.authService.refresh(oldToken);
+    this.setRefreshCookie(res, refreshToken); // a new cookie replaces the old one
+    return result; // { accessToken }
+  }
+
+  // NEW: log out. Works even if the session already expired, so it never fails.
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  async logout(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const token = req.cookies?.refreshToken as string | undefined;
+    if (token) await this.authService.logout(token); // delete the Redis note
+
+    // Remove the cookie from the browser. The path must match the one used when it was set.
+    res.clearCookie('refreshToken', { path: '/api/auth' });
+    return { loggedOut: true };
+  }
+
   @Get('me')
   @UseGuards(JwtAuthGuard)
   me(@CurrentUser() user: AuthUser) {
     return this.authService.getProfile(user.id);
   }
-
-  // TEMPORARY: proves the roles guard works. Delete after testing.
-  // @Get('roles-test')
-  // @UseGuards(JwtAuthGuard, RolesGuard)
-  // @Roles('STUDENT')
-  // rolesTest() {
-  //   return { message: 'You are a student' };
-  // }
 }
