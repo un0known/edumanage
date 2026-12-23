@@ -1,21 +1,31 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useState, useEffect } from "react";
 import { X } from "lucide-react";
 import { Brand, SidebarNav } from "./sidebar-nav";
 import { Header } from "./header";
 import type { NavItem } from "@/types";
 import { Button } from "@/components/ui";
-import { roleLabels, useSessionUser } from "@/lib/session";
+import { roleLabels, useSessionUser, restoreSession } from "@/lib/session";
+import { useRouter } from "next/navigation"; // NEW
 
 export function DashboardShell({ children, navigation, isStudent = false }: { children: React.ReactNode; navigation: NavItem[]; isStudent?: boolean }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const user = useSessionUser();
+  const router = useRouter();
+
+  // When the app opens: restore the login from the refresh cookie.
+  // If that fails (no cookie, or it expired), go to the login page.
+  useEffect(() => {
+    restoreSession().then((ok) => {
+      if (!ok) router.replace("/login"); // change if your login page has another address
+    });
+  }, [router]);
 
   return (
     <div className="min-h-screen bg-slate-50">
-        <aside className={`fixed inset-y-0 left-0 z-40 hidden border-r bg-white transition-[width] duration-200 lg:flex lg:flex-col ${collapsed ? "w-[72px]" : "w-64"}`}>
+      <aside className={`fixed inset-y-0 left-0 z-40 hidden border-r bg-white transition-[width] duration-200 lg:flex lg:flex-col ${collapsed ? "w-[72px]" : "w-64"}`}>
         <Brand collapsed={collapsed} href={isStudent ? "/student/dashboard" : "/dashboard"} />
         <Suspense fallback={<nav className="flex-1" />}><SidebarNav items={navigation} collapsed={collapsed} /></Suspense>
         <div className="border-t p-3">
