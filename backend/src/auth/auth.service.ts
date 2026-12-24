@@ -2,6 +2,8 @@ import {
   ConflictException,
   Injectable,
   UnauthorizedException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcryptjs';
@@ -17,6 +19,9 @@ const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 12);
 
 // NEW: how long a refresh token (and the login cookie) lives: 7 days, in seconds
 export const REFRESH_SECONDS = 60 * 60 * 24 * 7;
+// NEW: after 5 wrong passwords, login is blocked for 15 minutes
+const MAX_FAILED_LOGINS = 5;
+const LOCK_SECONDS = 15 * 60;
 
 @Injectable()
 export class AuthService {
@@ -83,7 +88,20 @@ export class AuthService {
   }
 
   // Verify login credentials and issue a JWT containing the user, institute, and role.
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, ip: string) {
+    // NEW: the counter's name. The same email from another computer has its own counter.
+    const failKey = `login-fail:${ip}:${dto.email.toLowerCase()}`;
+
+    // NEW: too many wrong tries already? Stop BEFORE the slow password check.
+    const fails = Number((await this.redis.get(failKey)) ?? 0);
+    if (fails >= MAX_FAILED_LOGINS) {
+      const minutes = Math.max(1, Math.ceil((await this.redis.ttl(failKey)) / 60));
+      throw new HttpException(
+        `Too many failed attempts. Try again in ${minutes} minute(s).`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
@@ -95,8 +113,11 @@ export class AuthService {
     );
 
     if (!user || !passwordMatches) {
+      await this.redis.incrWithExpiry(failKey, LOCK_SECONDS); // NEW: count this wrong try
       throw new UnauthorizedException('Invalid email or password');
     }
+
+    await this.redis.del(failKey); // NEW: correct password, so start from zero again
 
     // Sign the access token with the identity and authorization claims.
     const accessToken = await this.jwtService.signAsync({
@@ -110,7 +131,7 @@ export class AuthService {
 
     return {
       accessToken,
-      refreshToken, // NEW
+      refreshToken,
       user: {
         id: user.id,
         name: user.name,

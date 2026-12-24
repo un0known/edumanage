@@ -59,11 +59,19 @@ export class RedisService implements OnModuleDestroy {
     if (keys.length) await this.client.del(...keys);
   }
 
+
+  // Add 1 to a counter. The timer starts only on the first count (NX),
+  // so the counter dies 'seconds' after the first wrong try, not later.
+  async incrWithExpiry(key: string, seconds: number) {
+    const result = await this.client.multi().incr(key).expire(key, seconds, 'NX').exec();
+    return Number(result?.[0]?.[1] ?? 0);
+  }
+
   // Read a value and delete it in one step, so a token can be used only once
   take(key: string) {
     return this.client.getdel(key);
   }
-  
+
   // Close the connection when the app shuts down
   async onModuleDestroy() {
     await this.client.quit();
