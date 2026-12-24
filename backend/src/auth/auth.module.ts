@@ -13,7 +13,7 @@ import { AuthService } from './auth.service.js';
         }
         return {
           secret,
-          signOptions: { expiresIn: 60 * 60 }, // tokens last 1 hour (in seconds)
+          signOptions: { expiresIn: 15 * 60 }, // tokens last 1 hour (in seconds)
         };
       },
     }),
