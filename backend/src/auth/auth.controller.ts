@@ -43,10 +43,11 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async login(
     @Body() dto: LoginDto,
+    @Req() req: Request, // NEW: to read the computer's address
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { refreshToken, ...result } = await this.authService.login(dto);
-    this.setRefreshCookie(res, refreshToken); // CHANGED: uses the helper
+    const { refreshToken, ...result } = await this.authService.login(dto, req.ip ?? 'unknown');
+    this.setRefreshCookie(res, refreshToken);
     return result;
   }
 
