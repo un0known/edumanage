@@ -6,7 +6,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Bell, ChevronDown, HelpCircle, Menu, PanelLeftClose, Search } from "lucide-react";
 import { Avatar, Button, Input } from "@/components/ui";
 import { pageTitles } from "@/constants/navigation";
-import { roleLabels, useSessionUser, logout } from "@/lib/session";
+import { roleLabels, useSessionUser, logout, logoutEverywhere } from "@/lib/session";
 
 export function Header({ onMenuClick, onToggleSidebar, collapsed }: { onMenuClick: () => void; onToggleSidebar: () => void; collapsed: boolean }) {
   const pathname = usePathname();
@@ -61,6 +61,19 @@ export function Header({ onMenuClick, onToggleSidebar, collapsed }: { onMenuClic
                   className="block rounded-md px-2 py-2 text-sm text-rose-600 hover:bg-rose-50"
                 >
                   Sign out
+                </a>
+              </DropdownMenu.Item>
+              <DropdownMenu.Item asChild>
+                <a
+                  href="/login"
+                  onClick={async (e) => {
+                    e.preventDefault(); // stop the instant jump to /login
+                    await logoutEverywhere(); // ends every login of this user, on every device
+                    window.location.href = "/login";
+                  }}
+                  className="block rounded-md px-2 py-2 text-sm text-rose-600 hover:bg-rose-50"
+                >
+                  Sign out of all devices
                 </a>
               </DropdownMenu.Item>
             </DropdownMenu.Content>
