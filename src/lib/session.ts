@@ -49,6 +49,16 @@ export async function logout() {
   clearSession();
 }
 
+// End the login on EVERY device, then clear this tab
+export async function logoutEverywhere() {
+  try {
+    await api("/auth/logout-all", { method: "POST" });
+  } catch {
+    // even if the server cannot be reached, still clear this tab
+  }
+  clearSession();
+}
+
 export async function startSession(accessToken: string) {
   sessionStorage.setItem("accessToken", accessToken);
   const profile = await api<SessionUser>("/auth/me");

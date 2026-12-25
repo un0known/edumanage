@@ -83,6 +83,20 @@ export class AuthController {
     return { loggedOut: true };
   }
 
+
+  // NEW: log out of ALL devices. The user must be logged in.
+  @Post('logout-all')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async logoutAll(
+    @CurrentUser() user: AuthUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const ended = await this.authService.logoutAll(user.id);
+    res.clearCookie('refreshToken', { path: '/api/auth' }); // also clear this browser
+    return { loggedOutEverywhere: true, sessionsEnded: ended };
+  }
+
   @Get('me')
   @UseGuards(JwtAuthGuard)
   me(@CurrentUser() user: AuthUser) {

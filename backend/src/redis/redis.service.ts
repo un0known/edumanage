@@ -67,6 +67,25 @@ export class RedisService implements OnModuleDestroy {
     return Number(result?.[0]?.[1] ?? 0);
   }
 
+  // Add a name to a list. The list lives as long as its newest member.
+  async addToList(listKey: string, member: string, seconds: number) {
+    await this.client.multi().sadd(listKey, member).expire(listKey, seconds).exec();
+  }
+
+  // Remove one name from a list
+  async removeFromList(listKey: string, member: string) {
+    await this.client.srem(listKey, member);
+  }
+
+  // Delete every note named in the list, then the list itself.
+  // Returns how many notes were in it.
+  async deleteListAndMembers(listKey: string) {
+    const members = await this.client.smembers(listKey);
+    if (members.length) await this.client.del(...members);
+    await this.client.del(listKey);
+    return members.length;
+  }
+
   // Read a value and delete it in one step, so a token can be used only once
   take(key: string) {
     return this.client.getdel(key);
