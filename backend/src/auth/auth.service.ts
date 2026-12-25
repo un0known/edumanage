@@ -17,12 +17,19 @@ import { RegisterInstituteDto } from './dto/register-institute.dto.js';
 // as a real one and attackers can't detect valid emails by response speed.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 12);
 
+
 // How long a refresh token (and the login cookie) lives: 7 days, in seconds
 export const REFRESH_SECONDS = 60 * 60 * 24 * 7;
 
 // After 5 wrong passwords, login is blocked for 15 minutes
 const MAX_FAILED_LOGINS = 5;
 const LOCK_SECONDS = 15 * 60;
+
+// NEW: the longest an access token can live. The "logged out at" note must outlive it.
+const ACCESS_TOKEN_MAX_SECONDS = 60 * 60;
+
+// NEW: name of the note that says "all tokens made before this time are dead"
+export const logoutAllKey = (userId: string) => `logout-all-at:${userId}`;
 
 @Injectable()
 export class AuthService {
@@ -184,8 +191,17 @@ export class AuthService {
   }
 
   // NEW: end ALL logins of one user (every device)
+  // End ALL logins of one user (every device)
   async logoutAll(userId: string) {
-    return this.redis.deleteListAndMembers(this.sessionsKey(userId));
+    const ended = await this.redis.deleteListAndMembers(this.sessionsKey(userId));
+
+    // NEW: remember WHEN this happened (in seconds). Tokens made before it are refused.
+    await this.redis.set(
+      logoutAllKey(userId),
+      String(Math.floor(Date.now() / 1000)),
+      ACCESS_TOKEN_MAX_SECONDS,
+    );
+    return ended;
   }
 
   // Load the authenticated user's profile and associated institute.
