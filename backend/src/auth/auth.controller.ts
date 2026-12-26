@@ -5,12 +5,12 @@ import {
   HttpCode,
   HttpStatus,
   Post,
-  Req, // NEW
+  Req,
   Res,
-  UnauthorizedException, // NEW
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import type { Request, Response } from 'express'; // CHANGED: Request added
+import type { Request, Response } from 'express';
 import { AuthService, REFRESH_SECONDS } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
 import { LoginDto } from './dto/login.dto.js';
@@ -20,16 +20,17 @@ import type { AuthUser } from './jwt-payload.js';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) { }
+  constructor(private readonly authService: AuthService) {}
 
-  // NEW: one place that sets the refresh cookie
-  private setRefreshCookie(res: Response, token: string) {
+  // CHANGED: one place that sets the refresh cookie.
+  // Remembered: lives 7 days. Not remembered: no maxAge, so the browser deletes it on close.
+  private setRefreshCookie(res: Response, token: string, remember: boolean) {
     res.cookie('refreshToken', token, {
       httpOnly: true, // scripts on the page cannot read it
       sameSite: 'lax', // not sent along with requests from other websites
       secure: process.env.NODE_ENV === 'production', // HTTPS only when live
       path: '/api/auth', // sent only to /api/auth/... routes
-      maxAge: REFRESH_SECONDS * 1000, // in milliseconds
+      ...(remember ? { maxAge: REFRESH_SECONDS * 1000 } : {}), // in milliseconds
     });
   }
 
@@ -43,32 +44,34 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async login(
     @Body() dto: LoginDto,
-    @Req() req: Request, // NEW: to read the computer's address
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { refreshToken, ...result } = await this.authService.login(dto, req.ip ?? 'unknown');
-    this.setRefreshCookie(res, refreshToken);
+    // CHANGED: "remember" is split off too, so it never appears in the JSON body
+    const { refreshToken, remember, ...result } = await this.authService.login(
+      dto,
+      req.ip ?? 'unknown',
+    );
+    this.setRefreshCookie(res, refreshToken, remember);
     return result;
   }
 
-
-  // NEW: swap the cookie for a new access token
+  // Swap the cookie for a new access token
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   async refresh(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-
     const oldToken = req.cookies?.refreshToken as string | undefined;
     if (!oldToken) throw new UnauthorizedException('No session');
 
-    const { refreshToken, ...result } = await this.authService.refresh(oldToken);
-    this.setRefreshCookie(res, refreshToken); // a new cookie replaces the old one
+    const { refreshToken, remember, ...result } = await this.authService.refresh(oldToken);
+    this.setRefreshCookie(res, refreshToken, remember); // same choice as before
     return result; // { accessToken }
   }
 
-  // NEW: log out. Works even if the session already expired, so it never fails.
+  // Log out. Works even if the session already expired, so it never fails.
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(
@@ -76,15 +79,14 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const token = req.cookies?.refreshToken as string | undefined;
-    if (token) await this.authService.logout(token); // delete the Redis note
+    if (token) await this.authService.logout(token);
 
-    // Remove the cookie from the browser. The path must match the one used when it was set.
+    // The path must match the one used when the cookie was set.
     res.clearCookie('refreshToken', { path: '/api/auth' });
     return { loggedOut: true };
   }
 
-
-  // NEW: log out of ALL devices. The user must be logged in.
+  // Log out of ALL devices. The user must be logged in.
   @Post('logout-all')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
@@ -93,7 +95,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const ended = await this.authService.logoutAll(user.id);
-    res.clearCookie('refreshToken', { path: '/api/auth' }); // also clear this browser
+    res.clearCookie('refreshToken', { path: '/api/auth' });
     return { loggedOutEverywhere: true, sessionsEnded: ended };
   }
 
