@@ -25,7 +25,7 @@ export function LoginForm() {
     try {
       const { accessToken } = await api<{ accessToken: string }>("/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email: values.email, password: values.password }),
+        body: JSON.stringify({ email: values.email, password: values.password, remember: values.remember }),
       });
       await startSession(accessToken);
       toast.success("Welcome back!");
