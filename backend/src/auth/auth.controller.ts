@@ -17,6 +17,7 @@ import { LoginDto } from './dto/login.dto.js';
 import { RegisterInstituteDto } from './dto/register-institute.dto.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import type { AuthUser } from './jwt-payload.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js'; // NEW
 
 @Controller('auth')
 export class AuthController {
@@ -95,6 +96,20 @@ export class AuthController {
     const ended = await this.authService.logoutAll(user.id);
     res.clearCookie('refreshToken', { path: '/api/auth' }); // also clear this browser
     return { loggedOutEverywhere: true, sessionsEnded: ended };
+  }
+
+  // Change the password. The user must be logged in and know the current password.
+  @Post('change-password')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await this.authService.changePassword(user.id, dto);
+    res.clearCookie('refreshToken', { path: '/api/auth' }); // also clear this browser
+    return { changed: true };
   }
 
   @Get('me')
