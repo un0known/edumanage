@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   HttpException,
   HttpStatus,
@@ -12,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { RedisService } from '../redis/redis.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterInstituteDto } from './dto/register-institute.dto.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js'; // NEW
 
 // Used when the email doesn't exist, so a failed login takes about as long
 // as a real one and attackers can't detect valid emails by response speed.
@@ -222,6 +224,41 @@ export class AuthService {
       ACCESS_TOKEN_MAX_SECONDS,
     );
     return ended;
+  }
+
+  // Change the password of a logged-in user, then end ALL their logins
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    // Count wrong "current password" tries, like the login does
+    const failKey = `pwchange-fail:${userId}`;
+    const fails = Number((await this.redis.get(failKey)) ?? 0);
+    if (fails >= MAX_FAILED_LOGINS) {
+      const minutes = Math.max(1, Math.ceil((await this.redis.ttl(failKey)) / 60));
+      throw new HttpException(
+        `Too many failed attempts. Try again in ${minutes} minute(s).`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException();
+
+    const currentIsRight = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+    if (!currentIsRight) {
+      await this.redis.incrWithExpiry(failKey, LOCK_SECONDS);
+      // 400, not 401: a 401 would make the website think the session expired
+      throw new BadRequestException('Current password is wrong');
+    }
+
+    if (dto.currentPassword === dto.newPassword) {
+      throw new BadRequestException('New password must be different from the current one');
+    }
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, 12);
+    await this.prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+
+    await this.redis.del(failKey); // the right password was typed, so start from zero
+    await this.logoutAll(userId); // end every login, on every device
+    return { changed: true };
   }
 
   // Load the authenticated user's profile and associated institute.
