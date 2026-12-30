@@ -7,6 +7,7 @@ import { PageHeader, FormField } from "@/components/shared/page";
 import { Button, Card, CardContent, Input, Textarea } from "@/components/ui";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { institute } from "@/lib/mock-data";
+import { ChangePasswordForm } from "@/components/settings/change-password-form";
 
 export function SettingsPage() {
   const [tab, setTab] = useState("institute");
@@ -42,7 +43,16 @@ export function SettingsPage() {
         <TabsContent value="account">
           <div className="grid gap-5 lg:grid-cols-2">
             <Card><CardContent className="p-5"><form onSubmit={save} className="space-y-4"><div><h2 className="text-base font-semibold">Personal information</h2><p className="text-sm text-muted-foreground">Update your account details.</p></div><FormField label="Full name"><Input defaultValue="Aarav Sharma" /></FormField><FormField label="Email address"><Input type="email" defaultValue="admin@apexlearning.in" /></FormField><FormField label="Phone number"><Input defaultValue="+91 98765 43210" /></FormField><div className="flex justify-end"><Button type="submit">Update profile</Button></div></form></CardContent></Card>
-            <Card><CardContent className="p-5"><form onSubmit={save} className="space-y-4"><div className="flex items-center gap-2"><Shield className="h-5 w-5 text-indigo-600" /><h2 className="text-base font-semibold">Change password</h2></div><p className="text-sm text-muted-foreground">Use a strong password to keep your account secure.</p><FormField label="Current password"><Input type="password" placeholder="Enter current password" /></FormField><FormField label="New password"><Input type="password" placeholder="At least 8 characters" /></FormField><FormField label="Confirm password"><Input type="password" placeholder="Repeat new password" /></FormField><div className="flex justify-end"><Button type="submit">Update password</Button></div></form></CardContent></Card>
+            <Card>
+              <CardContent className="space-y-4 p-5">
+                <div className="flex items-center gap-2">
+                  <Shield className="h-5 w-5 text-indigo-600" />
+                  <h2 className="text-base font-semibold">Change password</h2>
+                </div>
+                <p className="text-sm text-muted-foreground">Use a strong password to keep your account secure.</p>
+                <ChangePasswordForm />
+              </CardContent>
+            </Card>
           </div>
         </TabsContent>
         <TabsContent value="notifications">
