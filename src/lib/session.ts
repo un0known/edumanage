@@ -9,6 +9,7 @@ export type SessionUser = {
   email: string;
   role: "OWNER" | "TEACHER" | "STUDENT";
   institute?: { id: string; name: string; code: string };
+  phone?: string | null;
 };
 
 export const roleLabels = { OWNER: "Institute Owner", TEACHER: "Teacher", STUDENT: "Student" };
@@ -79,4 +80,11 @@ export async function restoreSession(): Promise<boolean> {
   sessionStorage.setItem("user", JSON.stringify(profile));
   notify();
   return true;
+}
+
+// Load the profile again from the server, so the name in the header updates
+export async function refreshProfile() {
+  const profile = await api<SessionUser>("/auth/me");
+  sessionStorage.setItem("user", JSON.stringify(profile));
+  notify();
 }

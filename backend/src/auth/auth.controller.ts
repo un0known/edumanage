@@ -9,6 +9,7 @@ import {
   Res,
   UnauthorizedException,
   UseGuards,
+  Patch,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthService, REFRESH_SECONDS } from './auth.service.js';
@@ -18,10 +19,11 @@ import { RegisterInstituteDto } from './dto/register-institute.dto.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import type { AuthUser } from './jwt-payload.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js'; // NEW
+import { UpdateProfileDto } from './dto/update-profile.dto.js';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService) { }
 
   // CHANGED: one place that sets the refresh cookie.
   // Remembered: lives 7 days. Not remembered: no maxAge, so the browser deletes it on close.
@@ -118,5 +120,13 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   me(@CurrentUser() user: AuthUser) {
     return this.authService.getProfile(user.id);
+  }
+
+
+  // Update my own profile (name, email, phone)
+  @Patch('me')
+  @UseGuards(JwtAuthGuard)
+  updateMe(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
+    return this.authService.updateProfile(user.id, dto);
   }
 }

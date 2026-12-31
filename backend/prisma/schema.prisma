@@ -12,7 +12,6 @@ datasource db {
   provider = "postgresql"
 }
 
-
 enum Role {
   OWNER
   TEACHER
@@ -25,10 +24,13 @@ model Institute {
   code      String   @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  
-  users     User[]
-  courses   Course[]
-  batches   Batch[]
+  phone     String?
+  address   String?
+  establishedYear Int?
+
+  users      User[]
+  courses    Course[]
+  batches    Batch[]
   attendance Attendance[]
 }
 
@@ -42,12 +44,13 @@ model User {
   role         Role
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
-
-  @@index([instituteId])
+  phone        String?
 
   teachingBatches  Batch[]
   batchEnrollments BatchStudent[]
-  attendance Attendance[]
+  attendance       Attendance[]
+
+  @@index([instituteId])
 }
 
 enum CourseStatus {
@@ -69,13 +72,11 @@ model Course {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
+  batches Batch[]
+
   @@unique([instituteId, code])
   @@index([instituteId])
-
-
-  batches   Batch[]
 }
-
 
 enum BatchStatus {
   ACTIVE
@@ -84,13 +85,13 @@ enum BatchStatus {
 }
 
 model Batch {
-  id          String       @id @default(uuid())
+  id          String      @id @default(uuid())
   instituteId String
-  institute   Institute    @relation(fields: [instituteId], references: [id])
+  institute   Institute   @relation(fields: [instituteId], references: [id])
   courseId    String
-  course      Course       @relation(fields: [courseId], references: [id])
+  course      Course      @relation(fields: [courseId], references: [id])
   teacherId   String?
-  teacher     User?        @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  teacher     User?       @relation(fields: [teacherId], references: [id], onDelete: SetNull)
   name        String
   startDate   DateTime
   endDate     DateTime
@@ -98,11 +99,11 @@ model Batch {
   endTime     String
   maxStudents Int
   days        String[]
-  status      BatchStatus  @default(UPCOMING)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  status      BatchStatus @default(UPCOMING)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
 
-  students    BatchStudent[]
+  students   BatchStudent[]
   attendance Attendance[]
 
   @@index([instituteId])
@@ -134,7 +135,7 @@ model Attendance {
   batch       Batch            @relation(fields: [batchId], references: [id], onDelete: Cascade)
   studentId   String
   student     User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  date        DateTime         @db.Date   // date only, no time of day
+  date        DateTime         @db.Date // date only, no time of day
   status      AttendanceStatus
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt

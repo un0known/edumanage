@@ -8,6 +8,7 @@ import { Button, Card, CardContent, Input, Textarea } from "@/components/ui";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { institute } from "@/lib/mock-data";
 import { ChangePasswordForm } from "@/components/settings/change-password-form";
+import { ProfileForm } from "@/components/settings/profile-form";
 
 export function SettingsPage() {
   const [tab, setTab] = useState("institute");
@@ -24,7 +25,8 @@ export function SettingsPage() {
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList><TabsTrigger value="institute"><Building2 className="mr-1.5 h-4 w-4" />Institute</TabsTrigger><TabsTrigger value="account"><User className="mr-1.5 h-4 w-4" />Account</TabsTrigger><TabsTrigger value="notifications"><Bell className="mr-1.5 h-4 w-4" />Notifications</TabsTrigger></TabsList>
         <TabsContent value="institute">
-          <Card><CardContent className="p-5">
+          <Card><CardContent className="p-5"><ProfileForm /></CardContent></Card>
+          {/* <Card><CardContent className="p-5">
             <form onSubmit={save} className="space-y-5">
               <div><h2 className="text-base font-semibold">Institute profile</h2><p className="text-sm text-muted-foreground">This information appears on receipts and communications.</p></div>
               <div className="grid gap-4 md:grid-cols-2">
@@ -38,7 +40,7 @@ export function SettingsPage() {
               </div>
               <div className="flex justify-end border-t pt-4"><Button type="submit"><Save className="h-4 w-4" />Save changes</Button></div>
             </form>
-          </CardContent></Card>
+          </CardContent></Card> */}
         </TabsContent>
         <TabsContent value="account">
           <div className="grid gap-5 lg:grid-cols-2">
