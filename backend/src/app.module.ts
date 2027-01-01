@@ -11,6 +11,8 @@ import { CoursesModule } from './courses/courses.module.js';
 import { BatchesModule } from './batches/batches.module.js';
 import { AttendanceModule } from './attendance/attendance.module.js';
 import { RedisModule } from './redis/redis.module.js';
+import { InstituteController } from './institute/institute.controller.js';
+import { InstituteService } from './institute/institute.service.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -34,7 +36,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AttendanceModule,
     RedisModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
+  controllers: [AppController, InstituteController],
+  providers: [AppService, InstituteService],
 })
 export class AppModule {}

@@ -14,6 +14,7 @@ import { RedisService } from '../redis/redis.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterInstituteDto } from './dto/register-institute.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js'; // NEW
+import { UpdateProfileDto } from './dto/update-profile.dto.js';
 
 // Used when the email doesn't exist, so a failed login takes about as long
 // as a real one and attackers can't detect valid emails by response speed.
@@ -41,7 +42,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly redis: RedisService,
-  ) {}
+  ) { }
 
   // The note's name in Redis. We store a hash of the token, not the token itself,
   // so someone who can read Redis still cannot use the notes as logins.
@@ -261,6 +262,55 @@ export class AuthService {
     return { changed: true };
   }
 
+  // Check the current password, with the same "5 wrong tries, 15 minutes" block as change password
+  private async verifyCurrentPassword(
+    user: { id: string; passwordHash: string },
+    password?: string,
+  ) {
+    if (!password) {
+      throw new BadRequestException('Enter your current password to change the email');
+    }
+    const failKey = `pwchange-fail:${user.id}`; // same counter as change password
+    const fails = Number((await this.redis.get(failKey)) ?? 0);
+    if (fails >= MAX_FAILED_LOGINS) {
+      const minutes = Math.max(1, Math.ceil((await this.redis.ttl(failKey)) / 60));
+      throw new HttpException(
+        `Too many failed attempts. Try again in ${minutes} minute(s).`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    if (!(await bcrypt.compare(password, user.passwordHash))) {
+      await this.redis.incrWithExpiry(failKey, LOCK_SECONDS);
+      // 400, not 401, so the website does not think the session expired
+      throw new BadRequestException('Current password is wrong');
+    }
+    await this.redis.del(failKey);
+  }
+
+  // Update the logged-in user's own name, email and phone
+  async updateProfile(userId: string, dto: UpdateProfileDto) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException();
+
+    // The email is the login name, so changing it needs the password
+    if (dto.email !== user.email) {
+      await this.verifyCurrentPassword(user, dto.currentPassword);
+    }
+
+    try {
+      await this.prisma.user.update({
+        where: { id: userId }, // the id comes from the token, never from the request body
+        data: { name: dto.name, email: dto.email, phone: dto.phone ? dto.phone : null },
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002') {
+        throw new ConflictException('This email is already used by another account');
+      }
+      throw error;
+    }
+    return this.getProfile(userId);
+  }
+
   // Load the authenticated user's profile and associated institute.
   async getProfile(userId: string) {
     const user = await this.prisma.user.findUnique({
@@ -281,3 +331,4 @@ export class AuthService {
     return user;
   }
 }
+

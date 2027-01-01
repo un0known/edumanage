@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { Bell, Building2, Save, Shield, User } from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader, FormField } from "@/components/shared/page";
-import { Button, Card, CardContent, Input, Textarea } from "@/components/ui";
+import { PageHeader} from "@/components/shared/page";
+import { Button, Card, CardContent} from "@/components/ui";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { institute } from "@/lib/mock-data";
+// import { institute } from "@/lib/mock-data";
 import { ChangePasswordForm } from "@/components/settings/change-password-form";
+import { ProfileForm } from "@/components/settings/profile-form";
+import { InstituteForm } from "@/components/settings/institute-form";
 
 export function SettingsPage() {
   const [tab, setTab] = useState("institute");
@@ -23,38 +25,26 @@ export function SettingsPage() {
       <PageHeader title="Settings" description="Manage your institute profile, account, and preferences" />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList><TabsTrigger value="institute"><Building2 className="mr-1.5 h-4 w-4" />Institute</TabsTrigger><TabsTrigger value="account"><User className="mr-1.5 h-4 w-4" />Account</TabsTrigger><TabsTrigger value="notifications"><Bell className="mr-1.5 h-4 w-4" />Notifications</TabsTrigger></TabsList>
+
+        {/* INSTITUTE tab: still sample data for now, we connect it next */}
         <TabsContent value="institute">
-          <Card><CardContent className="p-5">
-            <form onSubmit={save} className="space-y-5">
-              <div><h2 className="text-base font-semibold">Institute profile</h2><p className="text-sm text-muted-foreground">This information appears on receipts and communications.</p></div>
-              <div className="grid gap-4 md:grid-cols-2">
-                <FormField label="Institute name" required><Input defaultValue={institute.name} required /></FormField>
-                <FormField label="Owner name" required><Input defaultValue={institute.ownerName} required /></FormField>
-                <FormField label="Email address" required><Input type="email" defaultValue={institute.email} required /></FormField>
-                <FormField label="Phone number" required><Input defaultValue={institute.phone} required /></FormField>
-                <FormField label="Established year"><Input type="number" defaultValue={institute.establishedYear} /></FormField>
-                <FormField label="Institute logo"><Input type="file" accept="image/*" className="file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-2 file:py-1 file:text-xs" /></FormField>
-                <div className="md:col-span-2"><FormField label="Address"><Textarea defaultValue={institute.address} rows={3} /></FormField></div>
-              </div>
-              <div className="flex justify-end border-t pt-4"><Button type="submit"><Save className="h-4 w-4" />Save changes</Button></div>
-            </form>
-          </CardContent></Card>
+          <Card><CardContent className="p-5"><InstituteForm /></CardContent></Card>
         </TabsContent>
+
+        {/* ACCOUNT tab: real profile form and real change password form */}
         <TabsContent value="account">
           <div className="grid gap-5 lg:grid-cols-2">
-            <Card><CardContent className="p-5"><form onSubmit={save} className="space-y-4"><div><h2 className="text-base font-semibold">Personal information</h2><p className="text-sm text-muted-foreground">Update your account details.</p></div><FormField label="Full name"><Input defaultValue="Aarav Sharma" /></FormField><FormField label="Email address"><Input type="email" defaultValue="admin@apexlearning.in" /></FormField><FormField label="Phone number"><Input defaultValue="+91 98765 43210" /></FormField><div className="flex justify-end"><Button type="submit">Update profile</Button></div></form></CardContent></Card>
+            <Card><CardContent className="p-5"><ProfileForm /></CardContent></Card>
             <Card>
               <CardContent className="space-y-4 p-5">
-                <div className="flex items-center gap-2">
-                  <Shield className="h-5 w-5 text-indigo-600" />
-                  <h2 className="text-base font-semibold">Change password</h2>
-                </div>
+                <div className="flex items-center gap-2"><Shield className="h-5 w-5 text-indigo-600" /><h2 className="text-base font-semibold">Change password</h2></div>
                 <p className="text-sm text-muted-foreground">Use a strong password to keep your account secure.</p>
                 <ChangePasswordForm />
               </CardContent>
             </Card>
           </div>
         </TabsContent>
+
         <TabsContent value="notifications">
           <Card><CardContent className="p-5">
             <form onSubmit={save} className="space-y-5">
